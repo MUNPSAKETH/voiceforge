@@ -1,0 +1,13 @@
+DEPLOY THIS FOLDER TO VERCEL
+
+1. Drag the entire extracted voiceforge-free folder into Vercel's New Project upload area.
+2. Keep Hobby selected and click Deploy.
+3. In Project Settings -> Environment Variables, add:
+   Name: GROQ_API_KEY
+   Value: your Groq API key
+4. Save, then redeploy the latest deployment.
+5. Copy the Vercel project URL.
+6. Open huggingface-static/config.js and replace the placeholder URL with your Vercel project URL.
+7. Upload the CONTENTS of huggingface-static to the root of your existing Hugging Face Static Space and commit.
+
+Never paste your Groq key into config.js or any Hugging Face file.

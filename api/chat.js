@@ -1,0 +1,67 @@
+// Vercel serverless function for VoiceForge.
+// Set GROQ_API_KEY in Vercel -> Project -> Settings -> Environment Variables.
+
+module.exports = async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Cache-Control', 'no-store');
+
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed. Use POST.' });
+  }
+
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    return res.status(500).json({ error: 'GROQ_API_KEY is not configured in Vercel Environment Variables.' });
+  }
+
+  try {
+    const body = req.body || {};
+    if (!Array.isArray(body.messages) || body.messages.length === 0) {
+      return res.status(400).json({ error: 'A non-empty messages array is required.' });
+    }
+
+    const messages = body.messages.slice(-16).map((m) => ({
+      role: m && m.role === 'assistant' ? 'assistant' : 'user',
+      content: String((m && m.content) || '').slice(0, 4000)
+    }));
+
+    const upstream = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'openai/gpt-oss-20b',
+        messages: [
+          {
+            role: 'system',
+            content: 'You are VoiceForge, a helpful, concise, natural voice assistant. Answer clearly and conversationally. Avoid markdown tables unless requested. Keep spoken answers reasonably brief.'
+          },
+          ...messages
+        ],
+        temperature: 0.7,
+        max_completion_tokens: 700
+      })
+    });
+
+    const data = await upstream.json().catch(() => ({}));
+    if (!upstream.ok) {
+      const message = data && data.error && data.error.message
+        ? data.error.message
+        : `Groq returned HTTP ${upstream.status}`;
+      return res.status(upstream.status).json({ error: message });
+    }
+
+    const reply = data && data.choices && data.choices[0] && data.choices[0].message
+      ? data.choices[0].message.content || ''
+      : '';
+    if (!reply) return res.status(502).json({ error: 'Groq returned an empty response.' });
+    return res.status(200).json({ reply });
+  } catch (error) {
+    return res.status(500).json({ error: error.message || 'Unexpected server error.' });
+  }
+};
