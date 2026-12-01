@@ -63,7 +63,7 @@ module.exports = async function handler(req, res) {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          model: 'openai/gpt-oss-20b',
+          model: 'llama-3.3-70b-versatile',
           messages,
           temperature: 0.3,
           max_completion_tokens: 1000,
